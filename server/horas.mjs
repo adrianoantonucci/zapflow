@@ -365,7 +365,7 @@ export function horasDoProcesso(processoId, { verCusto = false } = {}) {
 export function horasDaSemanaPorPessoa(iso = localDate()) {
   const ini = inicioDaSemana(iso);
   return db
-    .prepare("SELECT pessoa_id, pessoa_nome, SUM(minutos) minutos, SUM(extra_minutos) extra, SUM(custo_cents) custo FROM apontamentos WHERE status = 'ok' AND data BETWEEN ? AND ? GROUP BY pessoa_id")
+    .prepare("SELECT pessoa_id, MAX(pessoa_nome) pessoa_nome, SUM(minutos) minutos, SUM(extra_minutos) extra, SUM(custo_cents) custo FROM apontamentos WHERE status = 'ok' AND data BETWEEN ? AND ? GROUP BY pessoa_id")
     .all(ini, somarCorridos(ini, 6))
     .map((r) => ({ id: r.pessoa_id, nome: r.pessoa_nome, minutos: r.minutos, extra: r.extra, custoCents: r.custo }));
 }

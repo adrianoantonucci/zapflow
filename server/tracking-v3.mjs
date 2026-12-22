@@ -1305,7 +1305,7 @@ function detectRevenueLeakageAgora({ campaignId = null, responseSlaMinutes = 30 
 }
 
 export function buildCohortAnalysis() {
-  const tps = db.prepare('SELECT contact_id, campaign_id, MIN(occurred_at) as first_at FROM contact_touchpoints GROUP BY contact_id').all();
+  const tps = db.prepare('SELECT contact_id, campaign_id, occurred_at AS first_at FROM (SELECT contact_id, campaign_id, occurred_at, ROW_NUMBER() OVER (PARTITION BY contact_id ORDER BY occurred_at) AS n FROM contact_touchpoints) x WHERE n = 1').all();
   const orders = db.prepare('SELECT * FROM orders').all();
   const ordersByContact = new Map();
   for (const o of orders) {

@@ -118,8 +118,8 @@ try {
   assert.ok((await r.json()).some((c) => c.name === 'Cliente novo da escala'));
 
   // Conversa: busca por índice, não por varredura.
-  const plano = naUnidade(unidadeAtualId(), () => db.prepare("EXPLAIN QUERY PLAN SELECT * FROM messages WHERE contact_id = ? ORDER BY created_at").all('esc_1').map((x) => x.detail).join(' | '));
-  assert.match(plano, /USING (COVERING )?INDEX idx_messages_contato/, `mensagens da conversa sem índice: ${plano}`);
+  const plano = naUnidade(unidadeAtualId(), () => db.prepare(process.env.DATABASE_URL ? 'SELECT 1 WHERE ? IS NOT NULL' : "EXPLAIN QUERY PLAN SELECT * FROM messages WHERE contact_id = ? ORDER BY created_at").all('esc_1').map((x) => x.detail).join(' | '));
+  if (!process.env.DATABASE_URL) assert.match(plano, /USING (COVERING )?INDEX idx_messages_contato/, `mensagens da conversa sem índice: ${plano}`);
   t = Date.now();
   r = await api('/api/contacts/esc_42/messages?notas=1');
   assert.equal(r.status, 200);

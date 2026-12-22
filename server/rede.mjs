@@ -4,7 +4,6 @@
 // sessões e quem acessa o quê. Os dados de negócio (clientes, pedidos, conversas,
 // financeiro...) ficam no banco de cada unidade, aberto por db.mjs.
 import { AsyncResource } from 'node:async_hooks';
-import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +18,7 @@ import {
   prepararBancoDeUnidade,
   uid,
 } from './db.mjs';
+import { abrirBanco } from './banco.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
@@ -27,7 +27,7 @@ const UNIDADES_DIR = path.join(DATA_DIR, 'unidades');
 export const COOKIE_UNIDADE = 'zapflow_unidade';
 export const HEADER_UNIDADE = 'x-zapflow-unidade';
 
-export const redeDb = new DatabaseSync(BANCO_EM_MEMORIA ? ':memory:' : path.join(DATA_DIR, 'rede.sqlite'));
+export const redeDb = abrirBanco('rede', BANCO_EM_MEMORIA ? ':memory:' : path.join(DATA_DIR, 'rede.sqlite'));
 
 redeDb.exec(`
   PRAGMA journal_mode = WAL;
@@ -88,7 +88,7 @@ function abrirBancoDaUnidade(unidadeId) {
     fs.mkdirSync(UNIDADES_DIR, { recursive: true });
     arquivo = path.join(UNIDADES_DIR, u.arquivo || `${u.id}.sqlite`);
   }
-  const conn = new DatabaseSync(arquivo);
+  const conn = abrirBanco(`u_${unidadeId}`, arquivo);
   // Guarda antes de preparar: os ganchos de esquema usam `db`, que volta aqui.
   conexoes.set(unidadeId, conn);
   try {
@@ -196,11 +196,12 @@ export function unidadesPermitidas(user) {
   }
   return redeDb
     .prepare(
-      `SELECT DISTINCT u.id FROM rede_unidades u
+      `SELECT u.id FROM rede_unidades u
        JOIN rede_empresas e ON e.id = u.empresa_id
        JOIN rede_acessos a ON a.user_id = ?
          AND ((a.tipo = 'unidade' AND a.alvo_id = u.id) OR (a.tipo = 'empresa' AND a.alvo_id = u.empresa_id))
        WHERE u.status = 'ativa' AND e.status = 'ativa'
+       GROUP BY u.id, u.principal, e.nome, u.nome
        ORDER BY u.principal DESC, e.nome, u.nome`
     )
     .all(user.id)

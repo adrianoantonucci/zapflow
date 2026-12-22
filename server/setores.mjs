@@ -102,7 +102,7 @@ function conversasAbertas() {
        JOIN (SELECT contact_id, MAX(created_at) ult FROM messages GROUP BY contact_id) x ON x.contact_id = c.id
        JOIN messages m ON m.contact_id = c.id AND m.created_at = x.ult
        WHERE x.ult >= ?
-       GROUP BY c.id`
+       GROUP BY c.id, m.sender, m.body, m.created_at`
     )
     .all(desde)
     .filter((c) => c.ult_cliente && (!c.finalizada_em || c.ult_cliente > c.finalizada_em));
