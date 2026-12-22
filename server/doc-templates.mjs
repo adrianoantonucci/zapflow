@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import { USA_POSTGRES } from './banco.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
@@ -558,10 +561,30 @@ export function registerDocTemplateRoutes(app, { callBYOK }) {
         }
       }
 
+      // O motor em Python lê SQLite. No PostgreSQL ele recebe uma cópia temporária, só com o que usa.
+      const pastaTemp = USA_POSTGRES ? fs.mkdtempSync(path.join(os.tmpdir(), 'zapflow-doc-')) : null;
+      // Banco da unidade atual (DB_PATH é sempre o da principal: a filial geraria com os dados da matriz).
+      let bancoDoMotor;
+      if (pastaTemp) {
+        bancoDoMotor = path.join(pastaTemp, 'unidade.sqlite');
+        const doCliente = ['contact_id', contact.id];
+        db.copiarParaSqlite(bancoDoMotor, {
+          settings: null,
+          products: null,
+          document_templates: null,
+          contacts: ['id', contact.id],
+          messages: doCliente,
+          orders: doCliente,
+          meetings: doCliente,
+          proposals: doCliente,
+        });
+      } else {
+        bancoDoMotor = db.prepare('PRAGMA database_list').all().find((x) => x.name === 'main')?.file || ':memory:';
+      }
+
       const pyOut = await runPythonDocEngine({
         action: 'generate',
-        // Banco da unidade atual (DB_PATH é sempre o da principal: a filial geraria com os dados da matriz).
-        db_path: db.prepare('PRAGMA database_list').all().find((x) => x.name === 'main')?.file || ':memory:',
+        db_path: bancoDoMotor,
         contact_id: contact.id,
         doc_type: docType,
         template_id: b.template_id || null,
@@ -571,7 +594,7 @@ export function registerDocTemplateRoutes(app, { callBYOK }) {
         instructions,
         ai_scope_text: aiScopeText,
         doc_code: id.toUpperCase().slice(0, 12),
-      });
+      }).finally(() => pastaTemp && fs.rmSync(pastaTemp, { recursive: true, force: true }));
 
       const nowIso = new Date().toISOString();
       db.prepare(

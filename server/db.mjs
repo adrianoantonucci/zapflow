@@ -1,9 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { abrirBanco } from './banco.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
@@ -22,7 +22,7 @@ export const DB_PATH = BANCO_EM_MEMORIA ? ':memory:' : path.join(DATA_DIR, 'crm.
 // A unidade principal é o banco de sempre (data/crm.sqlite). Quem já usava o
 // ZapFlow continua nela sem perceber nada.
 
-const principal = new DatabaseSync(DB_PATH);
+const principal = abrirBanco('principal', DB_PATH);
 const contextoUnidade = new AsyncLocalStorage();
 // Fuso da operação guardado por unidade (ver operationTimezone).
 const fusoGuardado = new Map();

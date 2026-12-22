@@ -1,5 +1,6 @@
 // Rotas da rede: empresas, unidades, troca de unidade e acessos das pessoas.
 // Tudo aqui mexe no rede.sqlite. Os dados de negócio continuam no banco de cada unidade.
+import { USA_POSTGRES } from './banco.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -360,7 +361,8 @@ export function registerRedeRoutes(app) {
     if (!u) return res.status(404).json({ error: 'Unidade não encontrada.' });
     const destino = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zapflow-unidade-')), `${u.id}.sqlite`);
     const conn = bancoDaUnidade(u.id);
-    conn.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
+    if (USA_POSTGRES) conn.copiarParaSqlite(destino);
+    else conn.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
     const nomeArquivo = `zapflow-${u.nome.normalize('NFD').replace(/[^\w-]+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.sqlite`;
     res.download(destino, nomeArquivo, () => fs.rm(path.dirname(destino), { recursive: true, force: true }, () => {}));
   });

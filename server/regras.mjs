@@ -326,7 +326,7 @@ export async function rodarRegrasDeTempo() {
     }
     if (g.tipo === 'cliente.sem_comprar') {
       const limite = somarCorridos(hoje, -g.dias);
-      const clientes = db.prepare("SELECT contact_id, MAX(substr(created_at, 1, 10)) ultima FROM orders WHERE contact_id IS NOT NULL GROUP BY contact_id HAVING ultima <= ?").all(limite);
+      const clientes = db.prepare("SELECT contact_id, MAX(substr(created_at, 1, 10)) ultima FROM orders WHERE contact_id IS NOT NULL GROUP BY contact_id HAVING MAX(substr(created_at, 1, 10)) <= ?").all(limite);
       for (const c of clientes) if (await disparar(r, `semcompra:${c.contact_id}:${c.ultima}`, { clienteId: c.contact_id, data: c.ultima })) n += 1;
     }
     if (g.tipo === 'parcela.vencida') {
